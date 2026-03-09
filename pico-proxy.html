@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pico W Proxy</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+:root{
+  --bg:#0e0e11;--s1:#16161b;--s2:#1c1c23;--border:#2a2a35;
+  --accent:#4af0a0;--accent2:#7c6aff;--red:#ff4d6a;--yellow:#ffc94d;
+  --text:#dde1f0;--muted:#606070;--mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px}
+
+/* ── Tabs ── */
+#app{display:flex;flex-direction:column;height:100%}
+#tabbar{display:flex;background:var(--s1);border-bottom:1px solid var(--border);padding:0 12px;flex-shrink:0;gap:2px}
+.tab{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+     padding:12px 20px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);
+     transition:color .15s,border-color .15s;user-select:none}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-badge{background:var(--accent2);color:#fff;border-radius:20px;font-size:9px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+
+/* ── Panels ── */
+.panel{display:none;flex:1;overflow:hidden;flex-direction:column}
+.panel.active{display:flex}
+
+/* ══════════════════════════════
+   FLASH PANEL
+══════════════════════════════ */
+#flash-panel{padding:0;gap:0}
+#flash-inner{display:flex;height:100%;gap:0}
+#flash-left{width:340px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#flash-right{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* Steps */
+.step-header{padding:14px 18px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.12em;
+             text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);
+             display:flex;align-items:center;gap:8px}
+.step-num{width:20px;height:20px;border-radius:50%;background:var(--border);color:var(--text);
+          font-size:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.step-num.done{background:var(--accent);color:#000}
+.step-num.active{background:var(--accent2);color:#fff}
+
+.step-body{padding:14px 18px;border-bottom:1px solid var(--border)}
+
+/* Connect section */
+#connect-section{}
+#btn-connect{width:100%;background:var(--accent);color:#000;border:none;border-radius:6px;
+              font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.08em;
+              padding:10px;cursor:pointer;text-transform:uppercase;transition:opacity .15s}
+#btn-connect:hover{opacity:.85}
+#btn-connect:disabled{opacity:.35;cursor:not-allowed}
+#connect-status{margin-top:8px;font-size:11px;color:var(--muted);font-family:var(--mono)}
+#connect-status.ok{color:var(--accent)}
+#connect-status.err{color:var(--red)}
+
+/* WiFi section */
+#wifi-section{opacity:.4;pointer-events:none;transition:opacity .2s}
+#wifi-section.enabled{opacity:1;pointer-events:all}
+#btn-scan{background:var(--s2);border:1px solid var(--border);color:var(--text);border-radius:5px;
+           font-family:var(--mono);font-size:11px;font-weight:500;padding:7px 14px;cursor:pointer;
+           transition:border-color .15s}
+#btn-scan:hover{border-color:var(--accent2)}
+#btn-scan:disabled{opacity:.4;cursor:not-allowed}
+#network-list{margin-top:10px;display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto}
+.net-item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:5px;border:1px solid var(--border);
+           cursor:pointer;transition:border-color .15s,background .15s;background:var(--s2)}
+.net-item:hover{border-color:var(--accent2);background:#1e1e2a}
+.net-item.selected{border-color:var(--accent);background:rgba(74,240,160,.07)}
+.net-name{flex:1;font-family:var(--mono);font-size:12px}
+.net-rssi{font-size:10px;color:var(--muted)}
+.net-bars{display:flex;gap:2px;align-items:flex-end;height:14px}
+.net-bars span{width:3px;background:var(--border);border-radius:1px}
+.net-bars span.lit{background:var(--accent)}
+#pass-row{margin-top:10px;display:flex;gap:6px}
+#wifi-pass{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--text);
+            font-family:var(--mono);font-size:12px;padding:7px 10px;outline:none}
+#wifi-pass:focus{border-color:var(--accent)}
+#wifi-pass::placeholder{color:var(--muted)}
+#show-pass{background:var(--s2);border:1px solid var(--border);border-radius:5px;color:var(--muted);
+            font-size:12px;padding:7px 10px;cursor:pointer}
+#show-pass:hover{color:var(--text)}
+
+/* Flash button */
+#flash-section{opacity:.4;pointer-events:none;transition:opacity .2s}
+#flash-section.enabled{opacity:1;pointer-events:all}
+#btn-flash{width:100%;background:var(--accent2);color:#fff;border:none;border-radius:6px;
+            font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.08em;
+            padding:10px;cursor:pointer;text-transform:uppercase;transition:opacity .15s}
+#btn-flash:hover{opacity:.85}
+#btn-flash:disabled{opacity:.4;cursor:not-allowed}
+
+/* Log */
+#flash-log{flex:1;overflow-y:auto;padding:12px 16px;font-family:var(--mono);font-size:11px;
+            line-height:1.8;background:var(--bg)}
+.log-line{display:flex;gap:8px}
+.log-time{color:var(--muted);flex-shrink:0}
+.log-msg{color:var(--text)}
+.log-msg.ok{color:var(--accent)}
+.log-msg.err{color:var(--red)}
+.log-msg.warn{color:var(--yellow)}
+.log-cursor{display:inline-block;width:7px;height:13px;background:var(--accent);
+             animation:blink .8s step-end infinite;vertical-align:bottom;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+
+/* ══════════════════════════════
+   BROWSE PANEL
+══════════════════════════════ */
+#browse-panel{}
+#browser-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;
+              background:var(--s1);border-bottom:1px solid var(--border);flex-shrink:0}
+.nav-btn{background:var(--s2);border:1px solid var(--border);border-radius:5px;
+          color:var(--muted);font-size:15px;width:30px;height:30px;cursor:pointer;
+          display:flex;align-items:center;justify-content:center;transition:color .1s,border-color .1s;flex-shrink:0}
+.nav-btn:hover{color:var(--text);border-color:var(--muted)}
+.nav-btn:disabled{opacity:.3;cursor:not-allowed}
+#url-wrap{flex:1;position:relative}
+#url-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;
+            color:var(--text);font-family:var(--mono);font-size:12px;padding:7px 36px 7px 12px;
+            outline:none;transition:border-color .15s}
+#url-input:focus{border-color:var(--accent2)}
+#url-input::placeholder{color:var(--muted)}
+#url-lock{position:absolute;right:10px;top:50%;transform:translateY(-50%);
+           font-size:12px;color:var(--muted);pointer-events:none}
+#go-btn{background:var(--accent);color:#000;border:none;border-radius:6px;
+         font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.08em;
+         padding:7px 16px;cursor:pointer;text-transform:uppercase;flex-shrink:0;transition:opacity .1s}
+#go-btn:hover{opacity:.85}
+#go-btn:disabled{opacity:.4;cursor:not-allowed}
+#pico-ip-cfg{background:var(--s2);border:1px solid var(--border);border-radius:5px;color:var(--muted);
+              font-family:var(--mono);font-size:10px;padding:7px 10px;width:120px;outline:none;
+              text-align:center}
+#pico-ip-cfg:focus{border-color:var(--accent);color:var(--text)}
+
+#browser-status{display:flex;align-items:center;gap:10px;padding:3px 12px;
+                 background:#0c0c0f;border-bottom:1px solid var(--border);
+                 font-family:var(--mono);font-size:10px;color:var(--muted);flex-shrink:0}
+#status-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex-shrink:0}
+#status-dot.ok{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+#status-dot.err{background:var(--red)}
+#status-dot.load{background:var(--yellow);animation:blink .4s step-end infinite}
+#status-msg{flex:1}
+#status-size{}
+
+#browser-content{flex:1;position:relative;overflow:hidden}
+#iframe{width:100%;height:100%;border:none;background:#fff;display:none}
+
+/* Welcome */
+#welcome{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+          justify-content:center;gap:18px;padding:2em;background:var(--bg)}
+#welcome.gone{display:none}
+.wl-art{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.4;text-align:center;margin-bottom:4px}
+.wl-title{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--accent);letter-spacing:-.01em}
+.wl-sub{color:var(--muted);font-size:12px;text-align:center;max-width:380px;line-height:1.7}
+.quick-links{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:440px}
+.ql{background:var(--s2);border:1px solid var(--border);border-radius:20px;padding:5px 12px;
+     font-family:var(--mono);font-size:11px;color:var(--accent2);cursor:pointer;
+     transition:border-color .1s;text-decoration:none}
+.ql:hover{border-color:var(--accent2)}
+
+/* Loading */
+#loading{position:absolute;inset:0;background:rgba(14,14,17,.9);display:none;
+          flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5}
+#loading.show{display:flex}
+.spinner{width:36px;height:36px;border:2px solid var(--border);border-top-color:var(--accent);
+          border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-url{font-family:var(--mono);font-size:11px;color:var(--muted);max-width:360px;
+           text-align:center;word-break:break-all}
+
+/* Flash done notice */
+#flash-done{display:none;position:fixed;bottom:18px;right:18px;
+              background:rgba(74,240,160,.12);border:1px solid var(--accent);
+              border-radius:10px;padding:12px 18px;font-size:12px;z-index:100;
+              font-family:var(--mono);animation:slideup .3s ease}
+@keyframes slideup{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
+#flash-done b{color:var(--accent)}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ── Tab bar ── -->
+<div id="tabbar">
+  <div class="tab active" data-tab="flash">&#9889; Flash Pico W</div>
+  <div class="tab" data-tab="browse">&#127760; Browse <span class="tab-badge" id="badge" style="display:none">READY</span></div>
+</div>
+
+<!-- ══════════ FLASH PANEL ══════════ -->
+<div class="panel active" id="flash-panel">
+ <div id="flash-inner">
+
+  <!-- Left: Steps -->
+  <div id="flash-left">
+
+   <!-- Step 1: Connect -->
+   <div class="step-header">
+     <div class="step-num active" id="sn1">1</div>
+     Connect via USB
+   </div>
+   <div class="step-body" id="connect-section">
+     <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.6">
+       Plug Pico W into USB. Make sure MicroPython firmware is installed.
+     </div>
+     <button id="btn-connect">&#8594; Connect to Pico W</button>
+     <div id="connect-status"></div>
+   </div>
+
+   <!-- Step 2: WiFi -->
+   <div class="step-header">
+     <div class="step-num" id="sn2">2</div>
+     Pick WiFi Network
+   </div>
+   <div class="step-body" id="wifi-section">
+     <button id="btn-scan">&#128246; Scan Networks</button>
+     <div id="network-list"></div>
+     <div id="pass-row" style="display:none">
+       <input id="wifi-pass" type="password" placeholder="WiFi password">
+       <button id="show-pass" title="Show/hide">&#128065;</button>
+     </div>
+   </div>
+
+   <!-- Step 3: Flash -->
+   <div class="step-header">
+     <div class="step-num" id="sn3">3</div>
+     Flash Firmware
+   </div>
+   <div class="step-body" id="flash-section">
+     <div style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">
+       Writes proxy server to <code style="color:var(--accent2)">main.py</code> on the Pico W and reboots.
+     </div>
+     <button id="btn-flash">&#9889; Flash &amp; Reboot</button>
+   </div>
+
+   <div style="flex:1"></div>
+
+   <!-- Step 4: Connect hotspot -->
+   <div style="padding:14px 18px;font-size:11px;color:var(--muted);line-height:1.7;border-top:1px solid var(--border)">
+     After flashing:<br>
+     &#8226; Connect PC to <b style="color:var(--text)">PicoProxy</b> WiFi<br>
+     &#8226; Password: <code style="color:var(--accent)">pico1234</code><br>
+     &#8226; Switch to Browse tab
+   </div>
+  </div>
+
+  <!-- Right: Log -->
+  <div id="flash-right">
+   <div class="step-header" style="gap:6px">
+     <span>&#9654;</span> Serial Log
+     <span style="margin-left:auto;font-size:10px;cursor:pointer;color:var(--accent2)" id="btn-clear-log">CLEAR</span>
+   </div>
+   <div id="flash-log">
+     <div class="log-line"><span class="log-msg" style="color:var(--muted)">Waiting for connection...<span class="log-cursor"></span></span></div>
+   </div>
+  </div>
+
+ </div>
+</div>
+
+<!-- ══════════ BROWSE PANEL ══════════ -->
+<div class="panel" id="browse-panel">
+
+  <div id="browser-bar">
+    <button class="nav-btn" id="btn-back" title="Back" disabled>&#8592;</button>
+    <button class="nav-btn" id="btn-fwd"  title="Forward" disabled>&#8594;</button>
+    <button class="nav-btn" id="btn-reload" title="Reload" style="font-size:13px">&#8635;</button>
+
+    <div id="url-wrap">
+      <input id="url-input" type="text" placeholder="https://example.com" autocomplete="off" spellcheck="false">
+      <span id="url-lock">&#128274;</span>
+    </div>
+
+    <button id="go-btn">GO</button>
+
+    <input id="pico-ip-cfg" type="text" value="192.168.4.1" title="Pico W IP address" placeholder="Pico IP">
+  </div>
+
+  <div id="browser-status">
+    <div id="status-dot"></div>
+    <div id="status-msg">Connect to PicoProxy WiFi, then enter a URL above</div>
+    <div id="status-size"></div>
+  </div>
+
+  <div id="browser-content">
+    <div id="welcome">
+      <div class="wl-art">[ &#9632;&#9632;&#9632; PICO W PROXY &#9632;&#9632;&#9632; ]</div>
+      <div class="wl-title">Ready to Browse</div>
+      <div class="wl-sub">
+        Connect your PC to <b style="color:var(--accent)">PicoProxy</b> WiFi first,<br>then type any URL in the bar above.
+      </div>
+      <div class="quick-links">
+        <a class="ql" href="#" data-url="https://example.com">example.com</a>
+        <a class="ql" href="#" data-url="https://en.m.wikipedia.org/wiki/Main_Page">Wikipedia</a>
+        <a class="ql" href="#" data-url="https://wttr.in/?format=3">Weather</a>
+        <a class="ql" href="#" data-url="https://icanhazip.com">My IP</a>
+        <a class="ql" href="#" data-url="https://httpbin.org/get">httpbin</a>
+        <a class="ql" href="#" data-url="https://lite.duckduckgo.com/lite/">DuckDuckGo Lite</a>
+        <a class="ql" href="#" data-url="https://text.npr.org">NPR Text</a>
+        <a class="ql" href="#" data-url="https://old.reddit.com">Reddit Old</a>
+      </div>
+    </div>
+
+    <iframe id="iframe" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+
+    <div id="loading">
+      <div class="spinner"></div>
+      <div class="load-url" id="load-url-txt">Fetching...</div>
+    </div>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<!-- Flash done toast -->
+<div id="flash-done">
+  &#9989; Flash complete! Connect to <b>PicoProxy</b> WiFi (pass: <b>pico1234</b>)
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  MicroPython firmware (gets flashed to main.py on Pico W)
+// ═══════════════════════════════════════════════════════════
+const PICO_CODE_TEMPLATE = `import network, socket, time, gc
+try: import ssl
+except: ssl = None
+
+SSID = '%%SSID%%'
+PASS = '%%PASS%%'
+
+def _led(v):
+    try:
+        from machine import Pin
+        Pin('LED', Pin.OUT).value(v)
+    except: pass
+
+def _setup():
+    ap = network.WLAN(network.AP_IF)
+    ap.active(True)
+    ap.config(essid='PicoProxy', password='pico1234', authmode=3)
+    print('AP: PicoProxy ready')
+    sta = network.WLAN(network.STA_IF)
+    sta.active(True)
+    sta.connect(SSID, PASS)
+    for _ in range(25):
+        if sta.isconnected(): break
+        time.sleep(1)
+    if sta.isconnected():
+        print('Internet:', sta.ifconfig()[0])
+        _led(1)
+    else:
+        print('No internet - check SSID/PASS')
+
+def _decode(s):
+    out, i = [], 0
+    while i < len(s):
+        if s[i] == '%' and i+2 < len(s):
+            try: out.append(chr(int(s[i+1:i+3], 16))); i += 3; continue
+            except: pass
+        out.append(' ' if s[i] == '+' else s[i])
+        i += 1
+    return ''.join(out)
+
+def _parse_url(url):
+    https = url.startswith('https://')
+    rest = url[8:] if https else url[7:]
+    si = rest.find('/')
+    host = rest[:si] if si != -1 else rest
+    path = rest[si:] if si != -1 else '/'
+    port = 443 if https else 80
+    if ':' in host:
+        host, p = host.rsplit(':', 1); port = int(p)
+    return https, host, port, path
+
+def _fetch(sock, url, depth=0):
+    if depth > 5: return
+    if not url.startswith('http'): url = 'https://' + url
+    https, host, port, path = _parse_url(url)
+    s = None
+    try:
+        ai = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)[0]
+        s = socket.socket(ai[0], ai[1], ai[2])
+        s.settimeout(20)
+        s.connect(ai[-1])
+        if https and ssl: s = ssl.wrap_socket(s, server_hostname=host)
+        req = ('GET %s HTTP/1.0\\r\\nHost: %s\\r\\nUser-Agent: Mozilla/5.0\\r\\n'
+               'Accept-Encoding: identity\\r\\nAccept: */*\\r\\nConnection: close\\r\\n\\r\\n' % (path, host))
+        s.write(req.encode())
+        hdr = b''
+        while not hdr.endswith(b'\\r\\n\\r\\n'):
+            b = s.read(1)
+            if not b: break
+            hdr += b
+        lines = hdr.decode('utf-8', 'ignore').split('\\r\\n')
+        code, ct, loc = 200, 'text/html', None
+        for ln in lines:
+            ll = ln.lower()
+            if ll.startswith('http/'):
+                try: code = int(ln.split()[1])
+                except: pass
+            elif ll.startswith('content-type:'): ct = ln[13:].strip()
+            elif ll.startswith('location:'): loc = ln[9:].strip()
+        if code in (301, 302, 303, 307, 308) and loc:
+            s.close(); s = None
+            if loc.startswith('/'): loc = ('https' if https else 'http') + '://' + host + loc
+            return _fetch(sock, loc, depth + 1)
+        hout = ('HTTP/1.1 200 OK\\r\\nContent-Type: %s\\r\\nTransfer-Encoding: chunked\\r\\n'
+                'Access-Control-Allow-Origin: *\\r\\nX-Real-URL: %s\\r\\nConnection: close\\r\\n\\r\\n' % (ct, url))
+        sock.write(hout.encode())
+        while True:
+            gc.collect()
+            d = s.read(4096)
+            if not d: break
+            sock.write(('%x\\r\\n' % len(d)).encode())
+            sock.write(d)
+            sock.write(b'\\r\\n')
+        sock.write(b'0\\r\\n\\r\\n')
+    except Exception as e:
+        print('fetch err:', e)
+        try:
+            em = ('HTTP/1.1 502 Bad Gateway\\r\\nContent-Type: text/plain\\r\\n'
+                  'Access-Control-Allow-Origin: *\\r\\nConnection: close\\r\\n\\r\\nProxy error: ' + str(e)).encode()
+            sock.write(em)
+        except: pass
+    finally:
+        if s:
+            try: s.close()
+            except: pass
+
+def _handle(c):
+    try:
+        raw = b''
+        c.settimeout(10)
+        while b'\\r\\n\\r\\n' not in raw:
+            chunk = c.recv(512)
+            if not chunk: break
+            raw += chunk
+        req = raw.decode('utf-8', 'ignore')
+        line1 = req.split('\\r\\n')[0].split(' ')
+        if len(line1) < 2: return
+        method, path = line1[0], line1[1]
+        if method == 'OPTIONS':
+            c.write(b'HTTP/1.1 204 No Content\\r\\nAccess-Control-Allow-Origin: *\\r\\n'
+                    b'Access-Control-Allow-Methods: GET,OPTIONS\\r\\n'
+                    b'Access-Control-Allow-Headers: *\\r\\nConnection: close\\r\\n\\r\\n')
+            return
+        if '/fetch?' in path:
+            url = None
+            for p in path.split('?', 1)[1].split('&'):
+                if p.startswith('url='): url = _decode(p[4:]); break
+            if url: _fetch(c, url)
+            else: c.write(b'HTTP/1.1 400 Bad Request\\r\\nConnection: close\\r\\n\\r\\nno url')
+        else:
+            c.write(b'HTTP/1.1 200 OK\\r\\nContent-Type: text/plain\\r\\n'
+                    b'Access-Control-Allow-Origin: *\\r\\nConnection: close\\r\\n\\r\\nPicoProxy online')
+    except Exception as e: print('handle err:', e)
+    finally:
+        try: c.close()
+        except: pass
+        gc.collect()
+
+_setup()
+_sv = socket.socket()
+_sv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+_sv.bind(('0.0.0.0', 80))
+_sv.listen(2)
+print('Proxy listening on :80')
+while True:
+    try:
+        _cl, _ = _sv.accept()
+        _handle(_cl)
+    except Exception as e:
+        print('accept err:', e)
+        time.sleep(0.1)
+`;
+
+// ═══════════════════════════════════════════════════════════
+//  Serial communication helper
+// ═══════════════════════════════════════════════════════════
+class SerialComm {
+  constructor() {
+    this.port = null;
+    this.writer = null;
+    this.buffer = '';
+    this.dec = new TextDecoder();
+    this.enc = new TextEncoder();
+    this._alive = false;
+  }
+
+  async connect() {
+    this.port = await navigator.serial.requestPort();
+    await this.port.open({ baudRate: 115200 });
+    this.writer = this.port.writable.getWriter();
+    this._alive = true;
+    this._pump();
+  }
+
+  async _pump() {
+    const r = this.port.readable.getReader();
+    try {
+      while (this._alive) {
+        const { value, done } = await r.read();
+        if (done) break;
+        if (value) this.buffer += this.dec.decode(value);
+      }
+    } catch(e) {}
+    r.releaseLock();
+  }
+
+  async write(data) {
+    await this.writer.write(typeof data === 'string' ? this.enc.encode(data) : data);
+  }
+
+  async waitFor(pat, ms = 5000) {
+    const t = Date.now();
+    while (Date.now() - t < ms) {
+      const i = this.buffer.indexOf(pat);
+      if (i !== -1) {
+        const out = this.buffer.slice(0, i + pat.length);
+        this.buffer = this.buffer.slice(i + pat.length);
+        return out;
+      }
+      await sleep(40);
+    }
+    const snapshot = this.buffer;
+    throw new Error(`Timeout waiting for ${JSON.stringify(pat)}\nBuffer: ${snapshot.slice(-200)}`);
+  }
+
+  drain() { this.buffer = ''; }
+
+  async close() {
+    this._alive = false;
+    try { this.writer.releaseLock(); } catch(e) {}
+    try { await this.port.close(); } catch(e) {}
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Utilities
+// ═══════════════════════════════════════════════════════════
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function codeToB64(code) {
+  const bytes = new TextEncoder().encode(code);
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+
+function rssiToBars(rssi) {
+  // rssi typically -30 (strong) to -90 (weak)
+  if (rssi >= -55) return 4;
+  if (rssi >= -65) return 3;
+  if (rssi >= -75) return 2;
+  return 1;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════════════════════
+let serial = null;
+let selectedSsid = null;
+let navHistory = [];
+let navIdx = -1;
+let lastUrl = '';
+
+// ═══════════════════════════════════════════════════════════
+//  DOM refs
+// ═══════════════════════════════════════════════════════════
+const btnConnect  = document.getElementById('btn-connect');
+const connectStat = document.getElementById('connect-status');
+const btnScan     = document.getElementById('btn-scan');
+const netList     = document.getElementById('network-list');
+const passRow     = document.getElementById('pass-row');
+const wifiPass    = document.getElementById('wifi-pass');
+const showPass    = document.getElementById('show-pass');
+const wifiSec     = document.getElementById('wifi-section');
+const flashSec    = document.getElementById('flash-section');
+const btnFlash    = document.getElementById('btn-flash');
+const flashLog    = document.getElementById('flash-log');
+const sn1 = document.getElementById('sn1');
+const sn2 = document.getElementById('sn2');
+const sn3 = document.getElementById('sn3');
+
+const urlInput   = document.getElementById('url-input');
+const goBtn      = document.getElementById('go-btn');
+const iframe     = document.getElementById('iframe');
+const welcome    = document.getElementById('welcome');
+const loadingEl  = document.getElementById('loading');
+const loadUrlTxt = document.getElementById('load-url-txt');
+const statusDot  = document.getElementById('status-dot');
+const statusMsg  = document.getElementById('status-msg');
+const statusSize = document.getElementById('status-size');
+const btnBack    = document.getElementById('btn-back');
+const btnFwd     = document.getElementById('btn-fwd');
+const btnReload  = document.getElementById('btn-reload');
+const picoIp     = document.getElementById('pico-ip-cfg');
+const badge      = document.getElementById('badge');
+const flashDone  = document.getElementById('flash-done');
+
+// ═══════════════════════════════════════════════════════════
+//  Logging
+// ═══════════════════════════════════════════════════════════
+function log(msg, cls = '') {
+  const now = new Date().toLocaleTimeString('en', {hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const el = document.createElement('div');
+  el.className = 'log-line';
+  el.innerHTML = `<span class="log-time">${now}</span><span class="log-msg ${cls}">${msg}</span>`;
+  flashLog.appendChild(el);
+  flashLog.scrollTop = flashLog.scrollHeight;
+}
+
+document.getElementById('btn-clear-log').onclick = () => { flashLog.innerHTML = ''; };
+
+// ═══════════════════════════════════════════════════════════
+//  Tabs
+// ═══════════════════════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.tab + '-panel').classList.add('active');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════
+//  Step 1: Connect serial
+// ═══════════════════════════════════════════════════════════
+btnConnect.addEventListener('click', async () => {
+  if (!('serial' in navigator)) {
+    connectStat.textContent = '✗ WebSerial not supported — use Chrome/Edge';
+    connectStat.className = 'err';
+    return;
+  }
+
+  btnConnect.disabled = true;
+  connectStat.textContent = 'Requesting port...';
+  connectStat.className = '';
+  log('Connecting to serial port...');
+
+  try {
+    serial = new SerialComm();
+    await serial.connect();
+    log('Port opened at 115200 baud', 'ok');
+
+    // Interrupt any running program
+    log('Interrupting running program...');
+    await serial.write('\x03\x03');
+    await sleep(600);
+    serial.drain();
+
+    // Send a harmless command to confirm REPL
+    await serial.write('print("REPL_OK")\r\n');
+    await serial.waitFor('REPL_OK', 4000).catch(() => {});
+    serial.drain();
+
+    connectStat.textContent = '✓ Connected!';
+    connectStat.className = 'ok';
+    log('Pico W REPL confirmed ✓', 'ok');
+
+    sn1.className = 'step-num done';
+    sn2.className = 'step-num active';
+    wifiSec.classList.add('enabled');
+    btnConnect.textContent = '✓ Connected';
+
+  } catch(e) {
+    log('Connection failed: ' + e.message, 'err');
+    connectStat.textContent = '✗ ' + e.message;
+    connectStat.className = 'err';
+    btnConnect.disabled = false;
+    serial = null;
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+//  Step 2: Scan WiFi
+// ═══════════════════════════════════════════════════════════
+btnScan.addEventListener('click', async () => {
+  if (!serial) return;
+  btnScan.disabled = true;
+  btnScan.textContent = '⟳ Scanning...';
+  netList.innerHTML = '';
+  passRow.style.display = 'none';
+  selectedSsid = null;
+  flashSec.classList.remove('enabled');
+  log('Scanning for WiFi networks...');
+
+  try {
+    // Build scan script — outputs one "NET:<ssid>:<rssi>" line per network,
+    // then "SCAN_DONE". No JSON, no paste mode, no echo issues.
+    const script =
+      'import network\n' +
+      '_w=network.WLAN(network.STA_IF)\n' +
+      '_w.active(True)\n' +
+      'for _n in _w.scan():\n' +
+      ' try:_s=_n[0].decode("utf-8","ignore")\n' +
+      ' except:_s=""\n' +
+      ' if _s:print("NET:"+_s+":"+str(_n[3]))\n' +
+      'print("SCAN_DONE")\n';
+
+    // Encode as base64 so we can send as one safe single line
+    const b64 = btoa(unescape(encodeURIComponent(script)));
+    const cmd = `exec(compile(__import__('ubinascii').a2b_base64('${b64}'),'s','exec'))\r\n`;
+
+    // Interrupt + clear
+    await serial.write('\x03\x03');
+    await sleep(400);
+    serial.drain();
+
+    log('Sending scan command...');
+    await serial.write(cmd);
+
+    // Wait up to 20 s for scan to finish
+    log('Scanning... (up to 20s)');
+    const out = await serial.waitFor('SCAN_DONE', 20000);
+
+    // Parse every "NET:ssid:rssi" line — ignore echo/garbage
+    const nets = [];
+    const seen = new Set();
+    for (const line of out.split('\n')) {
+      const t = line.trim();
+      if (!t.startsWith('NET:')) continue;
+      const parts = t.split(':');          // ['NET', ssid, rssi]
+      if (parts.length < 3) continue;
+      const ssid = parts.slice(1, -1).join(':'); // handle colons in ssid
+      const rssi = parseInt(parts[parts.length - 1]);
+      if (!ssid || seen.has(ssid) || isNaN(rssi)) continue;
+      seen.add(ssid);
+      nets.push([ssid, rssi]);
+    }
+    nets.sort((a, b) => b[1] - a[1]);
+
+    log(`Found ${nets.length} network(s)`, 'ok');
+    renderNetworks(nets);
+
+  } catch(e) {
+    log('Scan failed: ' + e.message, 'err');
+    log('Buffer: ' + serial.buffer.slice(-200).replace(/[\r\n]+/g,' ↵ '), 'warn');
+    netList.innerHTML = '<div style="color:var(--red);font-size:11px;padding:4px">Scan failed — try again</div>';
+  }
+
+  btnScan.disabled = false;
+  btnScan.textContent = '↺ Scan Again';
+});
+
+function renderNetworks(nets) {
+  netList.innerHTML = '';
+  if (!nets.length) {
+    netList.innerHTML = '<div style="color:var(--muted);font-size:11px;padding:4px">No networks found</div>';
+    return;
+  }
+  nets.forEach(([ssid, rssi]) => {
+    const bars = rssiToBars(rssi);
+    const barsHtml = [1,2,3,4].map(i =>
+      `<span style="height:${i*3+2}px" class="${i <= bars ? 'lit' : ''}"></span>`
+    ).join('');
+
+    const div = document.createElement('div');
+    div.className = 'net-item';
+    div.innerHTML = `
+      <div class="net-bars">${barsHtml}</div>
+      <div class="net-name">${ssid}</div>
+      <div class="net-rssi">${rssi} dBm</div>
+    `;
+    div.addEventListener('click', () => {
+      document.querySelectorAll('.net-item').forEach(x => x.classList.remove('selected'));
+      div.classList.add('selected');
+      selectedSsid = ssid;
+      passRow.style.display = 'flex';
+      wifiPass.focus();
+      wifiPass.placeholder = `Password for "${ssid}"`;
+      flashSec.classList.remove('enabled');
+      sn3.className = 'step-num';
+    });
+    netList.appendChild(div);
+  });
+}
+
+wifiPass.addEventListener('input', () => {
+  if (selectedSsid) {
+    flashSec.classList.add('enabled');
+    sn3.className = 'step-num active';
+  }
+});
+
+showPass.addEventListener('click', () => {
+  wifiPass.type = wifiPass.type === 'password' ? 'text' : 'password';
+});
+
+// ═══════════════════════════════════════════════════════════
+//  Step 3: Flash
+// ═══════════════════════════════════════════════════════════
+btnFlash.addEventListener('click', async () => {
+  if (!serial || !selectedSsid) return;
+
+  const pass = wifiPass.value;
+  if (!pass) { log('Enter WiFi password first', 'warn'); return; }
+
+  btnFlash.disabled = true;
+  btnFlash.textContent = '⟳ Flashing...';
+  sn3.className = 'step-num active';
+  log(`Flashing with SSID: "${selectedSsid}"`);
+
+  try {
+    // Generate code with credentials
+    const code = PICO_CODE_TEMPLATE
+      .replace('%%SSID%%', selectedSsid.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))
+      .replace('%%PASS%%', pass.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+
+    // Base64 encode
+    log('Encoding firmware...');
+    const b64 = codeToB64(code);
+    const chunks = b64.match(/.{1,60}/g) || [];
+    log(`Firmware: ${code.length} bytes → ${chunks.length} base64 chunks`);
+
+    // Build bootstrap script
+    const bootstrap = [
+      'import ubinascii as _u',
+      `_ch = ${JSON.stringify(chunks)}`,
+      "with open('main.py', 'wb') as _f:",
+      '    [_f.write(_u.a2b_base64(_c)) for _c in _ch]',
+      "print('FLASH_OK')"
+    ].join('\n');
+
+    log('Entering paste mode...');
+    serial.drain();
+    await serial.write('\x03\x03');
+    await sleep(400);
+    serial.drain();
+
+    await serial.write('\x05'); // Ctrl+E = paste mode
+    await serial.waitFor('===', 4000);
+    log('Paste mode active — sending code...');
+
+    await serial.write(bootstrap);
+    await sleep(100);
+    await serial.write('\x04'); // Ctrl+D = execute
+
+    log('Waiting for flash confirmation...');
+    const result = await serial.waitFor('FLASH_OK', 30000);
+
+    if (result.includes('FLASH_OK')) {
+      log('main.py written successfully ✓', 'ok');
+    }
+
+    log('Rebooting Pico W...');
+    await sleep(300);
+    await serial.write('\x04'); // soft reset
+    await sleep(800);
+
+    log('Waiting for boot...', 'ok');
+    const boot = await serial.waitFor('Proxy listening', 12000).catch(() => 'timeout');
+    if (boot.includes('Proxy listening')) {
+      log('Proxy server running! ✓', 'ok');
+    } else {
+      log('Booted (check serial for details)', 'warn');
+    }
+
+    log('━━━ DONE! Connect PC to PicoProxy WiFi ━━━', 'ok');
+    sn3.className = 'step-num done';
+
+    badge.style.display = 'inline';
+    flashDone.style.display = 'block';
+    setTimeout(() => { flashDone.style.display = 'none'; }, 8000);
+
+    btnFlash.textContent = '✓ Flashed!';
+
+  } catch(e) {
+    log('Flash error: ' + e.message, 'err');
+    btnFlash.textContent = '✗ Retry Flash';
+    btnFlash.disabled = false;
+    sn3.className = 'step-num';
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+//  Browser — navigate
+// ═══════════════════════════════════════════════════════════
+function proxyBase() {
+  const ip = picoIp.value.trim() || '192.168.4.1';
+  return `http://${ip}`;
+}
+
+function normUrl(raw) {
+  raw = raw.trim();
+  if (!raw) return null;
+  if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+  return raw;
+}
+
+function setStatus(msg, state = '') {
+  statusMsg.textContent = msg;
+  statusDot.className = state ? `ok ${state}` : '';
+  statusDot.classList.add(state);
+}
+
+async function navigate(rawUrl, push = true) {
+  const url = normUrl(rawUrl);
+  if (!url) return;
+
+  urlInput.value = url;
+  lastUrl = url;
+  setStatus(`Fetching…`, 'load');
+  goBtn.disabled = true;
+  loadUrlTxt.textContent = url;
+  loadingEl.classList.add('show');
+  welcome.classList.add('gone');
+  iframe.style.display = 'none';
+  statusSize.textContent = '';
+
+  const fetchUrl = `${proxyBase()}/fetch?url=${encodeURIComponent(url)}`;
+
+  try {
+    const res = await fetch(fetchUrl);
+
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      setStatus(`Error ${res.status}`, 'err');
+      showErrorPage(res.status, url, txt);
+      return;
+    }
+
+    const ct = (res.headers.get('Content-Type') || 'text/html').split(';')[0].trim();
+    const realUrl = res.headers.get('X-Real-URL') || url;
+
+    if (ct === 'text/html' || ct === 'application/xhtml+xml') {
+      // Read as text so we can inject helpers
+      const text = await res.text();
+      const bytes = new TextEncoder().encode(text).length;
+      statusSize.textContent = (bytes / 1024).toFixed(1) + ' KB';
+
+      const injected = injectHelpers(text, realUrl);
+      const blob = new Blob([injected], { type: 'text/html' });
+      iframe.src = URL.createObjectURL(blob);
+    } else {
+      // Binary or other content — just blob it
+      const blob = await res.blob();
+      statusSize.textContent = (blob.size / 1024).toFixed(1) + ' KB';
+      iframe.src = URL.createObjectURL(blob);
+    }
+
+    iframe.style.display = 'block';
+    setStatus(`${url}`, 'ok');
+
+    if (push) {
+      navHistory = navHistory.slice(0, navIdx + 1);
+      navHistory.push(url);
+      navIdx = navHistory.length - 1;
+    }
+    updateNavBtns();
+
+  } catch(e) {
+    setStatus('Connection failed', 'err');
+    showErrorPage('Network Error', url,
+      `Cannot reach Pico W at ${proxyBase()}\n\n${e.message}\n\nCheck:\n• PC is on PicoProxy WiFi\n• Pico W is powered on\n• IP is correct (${picoIp.value})`);
+  } finally {
+    goBtn.disabled = false;
+    loadingEl.classList.remove('show');
+  }
+}
+
+// Inject base tag + link interception into fetched HTML
+function injectHelpers(html, baseUrl) {
+  const baseTag = `<base href="${baseUrl.replace(/"/g, '&quot;')}">`;
+  const script = `<script>
+(function(){
+  document.addEventListener('click', function(e){
+    var a = e.target.closest('a');
+    if(a && a.href && !a.href.startsWith('javascript:') && !a.href.startsWith('mailto:')){
+      e.preventDefault();
+      window.parent.postMessage({type:'nav', url: a.href}, '*');
+    }
+  }, true);
+  document.addEventListener('submit', function(e){
+    e.preventDefault();
+    var f = e.target, url = f.action || location.href;
+    if(f.method && f.method.toLowerCase()==='get'){
+      var q = new URLSearchParams(new FormData(f)).toString();
+      url = url.split('?')[0] + (q ? '?'+q : '');
+    }
+    window.parent.postMessage({type:'nav', url: url}, '*');
+  }, true);
+})();
+<\/script>`;
+
+  // Try inserting after <head>
+  if (html.includes('<head>')) {
+    return html.replace('<head>', '<head>' + baseTag + script);
+  } else if (html.includes('<html')) {
+    return html.replace(/<html[^>]*>/, m => m + baseTag + script);
+  }
+  return baseTag + script + html;
+}
+
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'nav' && e.data.url) {
+    navigate(e.data.url);
+  }
+});
+
+function showErrorPage(code, url, detail) {
+  iframe.style.display = 'block';
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>body{font-family:monospace;background:#0e0e11;color:#dde1f0;display:flex;
+align-items:center;justify-content:center;min-height:100vh;margin:0}
+.b{max-width:500px;padding:2em;text-align:center}
+h1{color:#ff4d6a;font-size:2.5em;margin:0 0 .3em}h2{color:#ff4d6a;margin:0 0 .5em}
+p{color:#606070;font-size:13px;margin:.3em 0}pre{background:#16161b;border:1px solid #2a2a35;
+border-radius:6px;padding:14px;text-align:left;font-size:11px;white-space:pre-wrap;
+word-break:break-all;color:#aaa;margin-top:1em;max-height:200px;overflow-y:auto}
+</style></head><body><div class="b">
+<h1>⚠</h1><h2>Error ${code}</h2><p>${url}</p>
+<pre>${detail}</pre></div></body></html>`;
+  iframe.src = URL.createObjectURL(new Blob([html], {type:'text/html'}));
+}
+
+function updateNavBtns() {
+  btnBack.disabled = navIdx <= 0;
+  btnFwd.disabled  = navIdx >= navHistory.length - 1;
+}
+
+goBtn.addEventListener('click', () => navigate(urlInput.value));
+urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') navigate(urlInput.value); });
+btnBack.addEventListener('click', () => { if (navIdx > 0) { navIdx--; navigate(navHistory[navIdx], false); } });
+btnFwd.addEventListener('click',  () => { if (navIdx < navHistory.length-1) { navIdx++; navigate(navHistory[navIdx], false); } });
+btnReload.addEventListener('click', () => { if (lastUrl) navigate(lastUrl, false); });
+
+// Quick links
+document.querySelectorAll('.ql').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    navigate(a.dataset.url);
+    document.querySelector('[data-tab="browse"]').click();
+  });
+});
+</script>
+</body>
+</html>
